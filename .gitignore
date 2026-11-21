@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment & secrets
+.env
+.env.local
+*.key
+
+# Data & model artifacts (keep directory placeholders & small curated references)
+data/raw/**
+!data/raw/.gitkeep
+!data/raw/**/.gitkeep
+data/extracted/**
+!data/extracted/.gitkeep
+data/processed/**
+!data/processed/.gitkeep
+checkpoints/
+outputs/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+
+# Slurm / VT ARC logs
+slurm-*.out
+slurm-*.err
+logs/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/

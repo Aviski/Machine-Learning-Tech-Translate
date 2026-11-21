@@ -1,0 +1,34 @@
+# Configuration for complexity feature extraction & model fine-tuning on VT ARC
+seed: 42
+
+data:
+  processed_dir: data/processed
+  train_file: data/processed/train.jsonl
+  val_file: data/processed/val.jsonl
+  test_file: data/processed/test.jsonl
+
+features:
+  readability_metrics:
+    - flesch_kincaid_grade
+    - gunning_fog
+    - smog_index
+    - coleman_liau_index
+  lexical_features:
+    - acronym_density
+    - rare_word_ratio
+    - technical_term_frequency
+    - mean_word_length
+  syntactic_features:
+    - mean_sentence_length
+    - avg_parse_tree_depth
+    - subordinate_clause_ratio
+
+model:
+  # Backbone for fine-tuning on VT ARC (e.g., DeBERTa-v3 or RoBERTa)
+  backbone: microsoft/deberta-v3-base
+  task_type: regression  # continuous complexity score (0-1) or ordinal simplification level
+  max_length: 512
+  batch_size: 16
+  learning_rate: 2.0e-5
+  num_epochs: 5
+  output_dir: checkpoints/complexity_model

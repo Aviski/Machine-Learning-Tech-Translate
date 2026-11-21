@@ -1,0 +1,29 @@
+# Core utilities
+pyyaml>=6.0
+requests>=2.31
+tqdm>=4.66
+python-dotenv>=1.0
+
+# Data & PDF extraction
+pandas>=2.1
+numpy>=1.26
+pymupdf>=1.24
+pdfplumber>=0.11
+arxiv>=2.1
+
+# NLP & complexity features
+textstat>=0.7
+spacy>=3.7
+wordfreq>=3.1
+
+# ML / fine-tuning (VT ARC)
+torch>=2.2
+transformers>=4.40
+datasets>=2.18
+accelerate>=0.30
+scikit-learn>=1.4
+
+# Evaluation
+sacrebleu>=2.4
+rouge-score>=0.1.2
+bert-score>=0.3.13

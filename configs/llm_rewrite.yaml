@@ -1,0 +1,24 @@
+# Configuration for baseline vs. complexity-guided LLM rewriting
+llm:
+  provider: openai_compatible  # or local_vllm / huggingface on VT ARC
+  model_name: Qwen/Qwen2.5-7B-Instruct
+  temperature: 0.2
+  max_tokens: 1500
+
+prompts:
+  baseline_template: prompts/baseline_simplify.txt
+  guided_template: prompts/guided_outline.txt
+
+audiences:
+  executive:
+    label: "Executive / Investor"
+    target_grade_level: 9
+    focus: "Business impact, risks, high-level system capabilities, and cost/schedule implications"
+  product_manager:
+    label: "Product Manager"
+    target_grade_level: 10
+    focus: "User-facing behavior, API/system boundaries, dependencies, and integration constraints"
+  new_engineer:
+    label: "Newly Onboarded Engineer"
+    target_grade_level: 12
+    focus: "Architecture overview, key components, defined acronyms, and concrete interfaces"

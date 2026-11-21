@@ -1,0 +1,4 @@
+Simplify the following technical document for a nontechnical audience.
+
+Document:
+{document_text}

@@ -1,0 +1,54 @@
+# Target raw document sources and acquisition limits
+output_dir: data/raw
+manifest_path: data/raw/manifest.jsonl
+
+rate_limits:
+  nasa_ntrs_delay_sec: 1.0
+  arxiv_delay_sec: 3.1
+  ietf_delay_sec: 0.5
+  default_user_agent: "TechTranslate-CS4824/0.1 (Virginia Tech ML Research)"
+
+sources:
+  nasa_ntrs:
+    enabled: true
+    category: icds_and_specs
+    queries:
+      - "Interface Control Document"
+      - "System Requirements Specification"
+      - "Software Design Document"
+    max_results_per_query: 40
+
+  ietf_rfcs:
+    enabled: true
+    category: icds_and_specs
+    # Representative dense technical RFCs (HTTP/2, TLS 1.3, QUIC, OAuth2, BGP, etc.)
+    rfc_numbers: [7540, 8446, 9000, 6749, 4271, 793, 9110, 8259]
+
+  arxiv:
+    enabled: true
+    category: research_papers
+    categories:
+      - cs.SE   # Software Engineering
+      - cs.DC   # Distributed, Parallel, and Cluster Computing
+      - cs.OS   # Operating Systems
+      - cs.AR   # Hardware Architecture
+      - eess.SP # Signal Processing
+    max_results_per_category: 30
+
+  software_docs:
+    enabled: true
+    category: software_docs
+    # Sparse-checkout repositories or OpenAPI specs (see docs/data_acquisition.md)
+    repos:
+      - name: python-peps
+        url: https://github.com/python/peps.git
+        sparse_path: peps
+      - name: kubernetes-concepts
+        url: https://github.com/kubernetes/website.git
+        sparse_path: content/en/docs/concepts
+
+quality_filters:
+  min_words: 300
+  max_words: 40000
+  min_alpha_ratio: 0.65
+  language: en
