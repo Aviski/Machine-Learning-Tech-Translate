@@ -16,13 +16,14 @@ sources:
       - "Interface Control Document"
       - "System Requirements Specification"
       - "Software Design Document"
-    max_results_per_query: 40
+    max_results_per_query: 25
 
   ietf_rfcs:
     enabled: true
     category: icds_and_specs
-    # Representative dense technical RFCs (HTTP/2, TLS 1.3, QUIC, OAuth2, BGP, etc.)
+    # Representative dense technical RFCs (HTTP/2, TLS 1.3, QUIC, OAuth2, BGP, TCP, HTTP Semantics, JSON)
     rfc_numbers: [7540, 8446, 9000, 6749, 4271, 793, 9110, 8259]
+    formats: ["pdf", "txt"]
 
   arxiv:
     enabled: true
@@ -33,19 +34,25 @@ sources:
       - cs.OS   # Operating Systems
       - cs.AR   # Hardware Architecture
       - eess.SP # Signal Processing
-    max_results_per_category: 30
+    max_results_per_category: 20
 
   software_docs:
     enabled: true
     category: software_docs
-    # Sparse-checkout repositories or OpenAPI specs (see docs/data_acquisition.md)
+    max_files_per_repo: 25
+    min_file_bytes: 1000
+    include_extensions: [".md", ".rst"]
     repos:
       - name: python-peps
         url: https://github.com/python/peps.git
         sparse_path: peps
+        license: CC0-1.0
+        domain_tags: ["python", "design_spec", "software_docs"]
       - name: kubernetes-concepts
         url: https://github.com/kubernetes/website.git
         sparse_path: content/en/docs/concepts
+        license: CC-BY-4.0
+        domain_tags: ["kubernetes", "distributed_systems", "software_docs"]
 
 quality_filters:
   min_words: 300

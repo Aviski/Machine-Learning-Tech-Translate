@@ -63,3 +63,16 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 ```
+
+### Pull an Initial Starter Corpus
+
+```bash
+# 1. Preview planned downloads (no network calls)
+python3 scripts/download_docs.py --dry-run --limit 5
+
+# 2. Download a quick starter corpus (~5 docs per query/category/repo)
+python3 scripts/download_docs.py --limit 5
+
+# 3. Or download specific sources only
+python3 scripts/download_docs.py --source nasa_ntrs ietf_rfcs --limit 5
+```
