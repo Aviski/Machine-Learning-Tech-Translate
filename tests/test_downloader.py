@@ -15,6 +15,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from techtranslate.ingestion.downloader import (  # noqa: E402
+    build_ssl_context,
     download_arxiv,
     download_ietf_rfcs,
     download_nasa_ntrs,
@@ -205,6 +206,12 @@ class DownloaderTests(unittest.TestCase):
             self.assertEqual(summary["arxiv"].planned, 3)
             self.assertEqual(summary["software_docs"].planned, 3)
             self.assertFalse((Path(tmp) / "raw" / "manifest.jsonl").exists())
+
+    def test_build_ssl_context_loads_verified_certs(self) -> None:
+        build_ssl_context.cache_clear()
+        ctx = build_ssl_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertGreater(ctx.cert_store_stats().get("x509_ca", 0), 0)
 
 
 if __name__ == "__main__":

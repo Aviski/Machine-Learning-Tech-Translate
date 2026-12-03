@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
+import ssl
 import subprocess
 import time
 import urllib.error
@@ -18,10 +20,17 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 LOGGER = logging.getLogger(__name__)
+
+SYSTEM_CA_BUNDLES = (
+    "/etc/ssl/cert.pem",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+)
 
 NASA_NTRS_SEARCH_URL = "https://ntrs.nasa.gov/api/citations/search"
 NASA_NTRS_BASE_URL = "https://ntrs.nasa.gov"
@@ -98,6 +107,32 @@ def append_manifest(manifest_path: Path, record: DocumentRecord) -> None:
         fh.write(json.dumps(asdict(record)) + "\n")
 
 
+@lru_cache(maxsize=1)
+def build_ssl_context() -> ssl.SSLContext:
+    """Build a verified SSL context, resolving macOS/Linux CA bundles if Python lacks one."""
+    env_cafile = os.environ.get("SSL_CERT_FILE")
+    if env_cafile and Path(env_cafile).is_file():
+        return ssl.create_default_context(cafile=env_cafile)
+
+    verify_paths = ssl.get_default_verify_paths()
+    if verify_paths.cafile or verify_paths.capath:
+        return ssl.create_default_context()
+
+    try:
+        import certifi  # type: ignore[import-untyped]
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        pass
+
+    for candidate in SYSTEM_CA_BUNDLES:
+        if Path(candidate).is_file():
+            LOGGER.debug("Using system CA bundle: %s", candidate)
+            return ssl.create_default_context(cafile=candidate)
+
+    return ssl.create_default_context()
+
+
 def fetch_bytes(
     url: str,
     *,
@@ -108,10 +143,11 @@ def fetch_bytes(
 ) -> bytes:
     """Fetch raw bytes from a URL with retries on transient HTTP/network failures."""
     last_error: Exception | None = None
+    ssl_context = build_ssl_context()
     for attempt in range(1, max_retries + 1):
         req = urllib.request.Request(url, headers={"User-Agent": user_agent})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl_context) as resp:
                 return resp.read()
         except urllib.error.HTTPError as exc:
             last_error = exc
