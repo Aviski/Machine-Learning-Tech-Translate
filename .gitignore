@@ -27,7 +27,6 @@ data/extracted/**
 !data/extracted/.gitkeep
 data/processed/**
 !data/processed/.gitkeep
-checkpoints/
 outputs/
 *.pt
 *.pth

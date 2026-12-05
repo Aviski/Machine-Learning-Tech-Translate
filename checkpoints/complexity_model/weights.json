@@ -1,0 +1,19 @@
+{
+  "model_type": "ordinal",
+  "shared_weights": {
+    "avg_words_per_sentence": 0.11718422827052896,
+    "flesch_kincaid_grade": 2.3235199546954806,
+    "gunning_fog": 1.6716915758088722,
+    "acronym_count": 0.8678947439396416,
+    "acronym_density": -0.5758306832139465,
+    "math_symbol_count": 1.7128137110729449,
+    "math_symbol_density": 0.18086740293942521,
+    "rare_word_ratio": 0.24585247338458818,
+    "mean_zipf_frequency": -0.12989930115477216,
+    "mean_word_length": 0.405258450676219
+  },
+  "thresholds": {
+    "theta_1_low_med": -3.0006586854272204,
+    "theta_2_med_high": 2.1788368136303164
+  }
+}
