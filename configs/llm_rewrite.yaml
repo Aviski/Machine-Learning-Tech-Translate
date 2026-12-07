@@ -4,12 +4,13 @@ llm:
   base_url: https://llm-api.arc.vt.edu/api/v1/
   model_name: gpt-oss-120b
   temperature: 0.2
-  max_tokens: 1500
+  max_tokens: 3000
   timeout_ms: 60000
 
 prompts:
   baseline_template: prompts/baseline_simplify.txt
   translate_template: prompts/guided_translate.txt
+  batch_translate_template: prompts/guided_batch_translate.txt
   guided_template: prompts/guided_outline.txt
 
 audiences:

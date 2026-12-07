@@ -79,3 +79,30 @@ def build_guided_prompt(
         target_grade_level=target_grade_level,
         detected_jargon=jargon_str,
     )
+
+
+def build_batch_guided_prompt(
+    *,
+    annotated_paragraphs: str,
+    audience_label: str,
+    audience_focus: str,
+    target_grade_level: int,
+    template_path: Path,
+    preceding_context: str | None = None,
+) -> str:
+    """Populate the batched annotated-paragraph prompt template with optional rolling context."""
+    template = template_path.read_text(encoding="utf-8")
+    if preceding_context and preceding_context.strip():
+        context_section = (
+            "\nPreceding Context (for continuity only — do NOT rewrite this section):\n"
+            f"{preceding_context.strip()}\n"
+        )
+    else:
+        context_section = ""
+    return template.format(
+        audience_label=audience_label,
+        audience_focus=audience_focus,
+        target_grade_level=target_grade_level,
+        context_section=context_section,
+        annotated_paragraphs=annotated_paragraphs,
+    )

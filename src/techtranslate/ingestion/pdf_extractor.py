@@ -177,6 +177,135 @@ def extract_pdf(
     )
 
 
+def _join_wrapped_lines(lines: list[str]) -> str:
+    """Join visually wrapped PDF lines into a single clean paragraph string."""
+    joined = "\n".join(ln.strip() for ln in lines if ln.strip())
+    joined = HYPHEN_LINEBREAK_RE.sub(r"\1\2", joined)
+    joined = re.sub(r"\s*\n\s*", " ", joined)
+    return re.sub(r"\s{2,}", " ", joined).strip()
+
+
+def extract_pdf_paragraphs(
+    pdf_path: Path,
+    doc_id: str | None = None,
+    *,
+    min_chars_per_page: int = 100,
+    min_page_alpha_ratio: float = 0.65,
+    indent_threshold_pt: float = 8.0,
+) -> tuple[list[str], ExtractedDocument]:
+    """Extract layout-aware paragraphs from a PDF using PyMuPDF block & indentation geometry.
+
+    Detects paragraph boundaries from:
+    - Separate PyMuPDF text blocks (vertical spacing / layout breaks)
+    - First-line horizontal indentation within a block (x0 shifted right by >= indent_threshold_pt)
+    - Vertical gaps between consecutive lines exceeding 1.35x the typical line height
+    """
+    try:
+        import pymupdf
+    except ImportError:
+        import fitz as pymupdf  # type: ignore[no-redef]
+
+    raw_page_texts: list[str] = []
+    page_dicts: list[dict] = []
+    with pymupdf.open(pdf_path) as doc:
+        for page in doc:
+            raw_page_texts.append(page.get_text("text"))
+            page_dicts.append(page.get_text("dict"))
+
+    num_pages = len(raw_page_texts)
+    raw_total_chars = sum(len(p.strip()) for p in raw_page_texts)
+    chars_per_page = raw_total_chars / max(num_pages, 1)
+
+    # Identify repeated headers/footers across pages
+    top_counts: Counter[str] = Counter()
+    bottom_counts: Counter[str] = Counter()
+    for ptxt in raw_page_texts:
+        non_empty = [ln.strip() for ln in ptxt.splitlines() if ln.strip()]
+        if non_empty:
+            top_counts[non_empty[0]] += 1
+            bottom_counts[non_empty[-1]] += 1
+    repeat_thresh = max(3, int(num_pages * 0.4)) if num_pages >= 4 else num_pages + 1
+    repeated_lines = {
+        ln
+        for ln, c in (top_counts + bottom_counts).items()
+        if c >= repeat_thresh and len(ln) <= 120
+    }
+
+    kept_page_indices: list[int] = []
+    dropped_scanned = 0
+    dropped_low_alpha = 0
+    for idx, ptxt in enumerate(raw_page_texts):
+        stripped = ptxt.strip()
+        if len(stripped) < min_chars_per_page:
+            dropped_scanned += 1
+            continue
+        if _page_alpha_ratio(stripped) < min_page_alpha_ratio:
+            dropped_low_alpha += 1
+            continue
+        kept_page_indices.append(idx)
+
+    paragraphs: list[str] = []
+    for idx in kept_page_indices:
+        pdict = page_dicts[idx]
+        text_blocks = [b for b in pdict.get("blocks", []) if b.get("type") == 0]
+        # Sort top-to-bottom, then left-to-right
+        text_blocks.sort(key=lambda b: (round(b["bbox"][1], 1), round(b["bbox"][0], 1)))
+
+        for block in text_blocks:
+            line_entries: list[tuple[float, float, float, str]] = []
+            for line in block.get("lines", []):
+                text = "".join(span.get("text", "") for span in line.get("spans", "")).strip()
+                if not text:
+                    continue
+                if text in repeated_lines or PAGE_NUMBER_RE.match(text) or TOC_DOT_LEADER_RE.match(text):
+                    continue
+                x0, y0, _, y1 = line["bbox"]
+                line_entries.append((float(x0), float(y0), float(y1), text))
+
+            if not line_entries:
+                continue
+
+            # Baseline left margin for this block (minimum x0 across lines)
+            left_margin = min(e[0] for e in line_entries)
+            heights = [max(1.0, e[2] - e[1]) for e in line_entries]
+            typical_height = sorted(heights)[len(heights) // 2]
+
+            current_lines: list[str] = [line_entries[0][3]]
+            prev_y1 = line_entries[0][2]
+
+            for x0, y0, y1, text in line_entries[1:]:
+                vertical_gap = y0 - prev_y1
+                is_indented = (x0 - left_margin) >= indent_threshold_pt
+                prev_ended_sentence = current_lines[-1].rstrip().endswith((".", "!", "?", ":", '"', ")"))
+
+                if vertical_gap > typical_height * 0.85 or (is_indented and prev_ended_sentence):
+                    para = _join_wrapped_lines(current_lines)
+                    if para:
+                        paragraphs.append(para)
+                    current_lines = [text]
+                else:
+                    current_lines.append(text)
+                prev_y1 = y1
+
+            para = _join_wrapped_lines(current_lines)
+            if para:
+                paragraphs.append(para)
+
+    full_text = "\n\n".join(paragraphs)
+    extracted = ExtractedDocument(
+        doc_id=doc_id or pdf_path.stem,
+        source_path=str(pdf_path),
+        file_type="pdf",
+        num_pages=num_pages,
+        pages_kept=len(kept_page_indices),
+        pages_dropped_scanned=dropped_scanned,
+        pages_dropped_low_alpha=dropped_low_alpha,
+        text=full_text,
+        chars_per_page=chars_per_page,
+    )
+    return paragraphs, extracted
+
+
 def extract_document(
     file_path: Path,
     doc_id: str | None = None,
