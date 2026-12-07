@@ -29,10 +29,11 @@ TechTranslate is an end-to-end machine learning web application that analyzes th
 ## How We Built TechTranslate
 
 1. **Corpus Acquisition (`scripts/download_docs.py`, `src/techtranslate/ingestion/downloader.py`)**
-   - Built programmatic, rate-limited downloaders to pull real-world complex technical documents across four domains: NASA NTRS Interface Control Documents (ICDs) & system specs, IETF RFCs, arXiv CS/engineering research papers, and open-source software/API documentation (Python PEPs, Kubernetes docs, etc.).
+   - Built programmatic, rate-limited downloaders to pull real-world complex technical documents across four domains: NASA NTRS Interface Control Documents (ICDs) & system specs, IETF RFCs, arXiv CS/engineering research papers, and open-source software/API documentation (Python PEPs, Kubernetes docs, etc.). 
+   - Utilized AI Agents to scrape open-access technical documentations for more raw data points.
 2. **Extraction, Chunking & Manual Curation (`scripts/extract_and_chunk.py`, `src/techtranslate/ingestion/`)**
    - Extracted native text from PDFs, RFC `.txt`, Markdown, and `.rst` files while filtering out scanned pages, low-alpha numeric tables, repeated headers/footers, and reference/TOC noise.
-   - Chunked documents into coherent paragraphs and personally reviewed and edited passages so each chunk stood on its own with complete technical context.
+   - Chunked documents into coherent paragraphs and personally reviewed and edited passages so each chunk stood on its own with complete technical context.![Image of Excel sheet of cleaning and processing data](./checkpoints/application_examples/excel_data.png)
 3. **10-Feature Engineering (`src/techtranslate/features/complexity_features.py`, `scripts/build_feature_arrays.py`)**
    - Extracted 10 interpretable linguistic and technical-density features per paragraph: `avg_words_per_sentence`, `flesch_kincaid_grade`, `gunning_fog`, `acronym_count`, `acronym_density`, `math_symbol_count`, `math_symbol_density`, `rare_word_ratio`, `mean_zipf_frequency`, and `mean_word_length`.
 4. **Human + AI-Assisted Labeling**
@@ -42,14 +43,13 @@ TechTranslate is an end-to-end machine learning web application that analyzes th
 ![Confusion Matrix for One-vs-Rest regression model](./checkpoints/complexity_model/plots/confusion_matrix_and_metrics.png)
    - Switched to a **Cumulative-Link Ordinal Logistic Regression** model (`src/techtranslate/models/ordinal.py`) that learns a single shared complexity weight vector plus ordered thresholds — naturally respecting `LOW < MED < HIGH` and yielding a continuous `[0, 1]` expected complexity score. 
 ![Confusion Matrix for Ordinal regression model](./checkpoints/complexity_model/plots/ordinal_confusion_matrix_and_metrics.png)
-![Ordinal training loss and curves](./checkpoints/complexity_model/plots/ordinal_training_curves.png)
    - **Results (5-fold CV & held-out 101-sample test set)**:
      - 5-fold CV improved from **84.0% → 87.5%** accuracy (`0.833 → 0.875` macro-F1).
      - Held-out test accuracy reached **90.1%** (`91/101`) with **0.902 macro-F1** and **zero extreme errors** (0 `LOW ↔ HIGH` confusions):
        - `LOW`: `0.970` F1, `0.987` ROC-AUC
        - `MED`: `0.857` F1, `0.958` ROC-AUC
        - `HIGH`: `0.879` F1, `0.986` ROC-AUC
-
+   ![Ordinal training loss and curves](./checkpoints/complexity_model/plots/ordinal_training_curves.png)
 6. **VT ARC LLM API Integration (`src/techtranslate/rewriter/llm_client.py`, `configs/llm_rewrite.yaml`)**
    - Configured an async OpenAI-compatible client targeting Virginia Tech's ARC LLM endpoint (`https://llm-api.arc.vt.edu/api/v1/`) with `gpt-oss-120b` and `.env`-backed `API_KEY` authentication.
 7. **Full End-to-End Application Pipeline (`src/techtranslate/pipeline.py`, `src/techtranslate/api/`, `frontend/`)**
@@ -59,10 +59,10 @@ TechTranslate is an end-to-end machine learning web application that analyzes th
 
 ## Visuals
 
-* **HTTP & QUIC Transport documentation example**
-![HTTP & QUIC Transport documentation example](./checkpoints/application_examples/HTTP_example.png)
 * **Paragraph Insertion with General Audience example**
 ![Paragraph Insertion with General Audience example](./checkpoints/application_examples/UI_example.png)
+* **HTTP & QUIC Transport documentation example**
+![HTTP & QUIC Transport documentation example](./checkpoints/application_examples/HTTP_example.png)
 * **PDF Insertion example**
 ![PDF Insertion example](./checkpoints/application_examples/PDF_upload_example.png)
 
