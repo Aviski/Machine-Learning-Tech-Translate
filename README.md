@@ -26,6 +26,46 @@ TechTranslate is an end-to-end machine learning web application that analyzes th
 
 ---
 
+## How We Built TechTranslate
+
+1. **Corpus Acquisition (`scripts/download_docs.py`, `src/techtranslate/ingestion/downloader.py`)**
+   - Built programmatic, rate-limited downloaders to pull real-world complex technical documents across four domains: NASA NTRS Interface Control Documents (ICDs) & system specs, IETF RFCs, arXiv CS/engineering research papers, and open-source software/API documentation (Python PEPs, Kubernetes docs, etc.).
+2. **Extraction, Chunking & Manual Curation (`scripts/extract_and_chunk.py`, `src/techtranslate/ingestion/`)**
+   - Extracted native text from PDFs, RFC `.txt`, Markdown, and `.rst` files while filtering out scanned pages, low-alpha numeric tables, repeated headers/footers, and reference/TOC noise.
+   - Chunked documents into coherent paragraphs and personally reviewed and edited passages so each chunk stood on its own with complete technical context.
+3. **10-Feature Engineering (`src/techtranslate/features/complexity_features.py`, `scripts/build_feature_arrays.py`)**
+   - Extracted 10 interpretable linguistic and technical-density features per paragraph: `avg_words_per_sentence`, `flesch_kincaid_grade`, `gunning_fog`, `acronym_count`, `acronym_density`, `math_symbol_count`, `math_symbol_density`, `rare_word_ratio`, `mean_zipf_frequency`, and `mean_word_length`.
+4. **Human + AI-Assisted Labeling**
+   - Curated a balanced dataset of **501** technical paragraphs (`400` train / `101` held-out test), personally reviewing and labeling each passage (with AI-assisted rubric consistency checks) into three ordered complexity tiers: **`LOW`**, **`MED`**, and **`HIGH`**.
+5. **Model Selection: One-vs-Rest → Ordinal Logistic Regression (`src/techtranslate/models/`, `scripts/compare_models.py`)**
+   - Started with a **One-vs-Rest (OvR) Logistic Regression** baseline (`84.0%` 5-fold CV accuracy, `0.833` macro-F1). Because OvR treats `LOW`, `MED`, and `HIGH` as unordered classes, it can assign inconsistent probabilities across adjacent tiers.
+![Confusion Matrix for One-vs-Rest regression model](./checkpoints/complexity_model/plots/confusion_matrix_and_metrics.png)
+   - Switched to a **Cumulative-Link Ordinal Logistic Regression** model (`src/techtranslate/models/ordinal.py`) that learns a single shared complexity weight vector plus ordered thresholds — naturally respecting `LOW < MED < HIGH` and yielding a continuous `[0, 1]` expected complexity score. 
+![Confusion Matrix for Ordinal regression model](./checkpoints/complexity_model/plots/ordinal_confusion_matrix_and_metrics.png)
+![Ordinal training loss and curves](./checkpoints/complexity_model/plots/ordinal_training_curves.png)
+   - **Results (5-fold CV & held-out 101-sample test set)**:
+     - 5-fold CV improved from **84.0% → 87.5%** accuracy (`0.833 → 0.875` macro-F1).
+     - Held-out test accuracy reached **90.1%** (`91/101`) with **0.902 macro-F1** and **zero extreme errors** (0 `LOW ↔ HIGH` confusions):
+       - `LOW`: `0.970` F1, `0.987` ROC-AUC
+       - `MED`: `0.857` F1, `0.958` ROC-AUC
+       - `HIGH`: `0.879` F1, `0.986` ROC-AUC
+
+6. **VT ARC LLM API Integration (`src/techtranslate/rewriter/llm_client.py`, `configs/llm_rewrite.yaml`)**
+   - Configured an async OpenAI-compatible client targeting Virginia Tech's ARC LLM endpoint (`https://llm-api.arc.vt.edu/api/v1/`) with `gpt-oss-120b` and `.env`-backed `API_KEY` authentication.
+7. **Full End-to-End Application Pipeline (`src/techtranslate/pipeline.py`, `src/techtranslate/api/`, `frontend/`)**
+   - Connected layout-aware PDF/paragraph ingestion, local ML complexity scoring, jargon detection, and batched dynamic prompt construction (`prompts/guided_translate.txt`, `prompts/guided_batch_translate.txt`, `prompts/guided_outline.txt`) behind FastAPI routes and a React + TypeScript + Tailwind UI — producing downloadable PDF or plain-text translations tailored to general audiences, executives, product managers, or newly onboarded engineers.
+
+---
+
+## Visuals
+
+* **HTTP & QUIC Transport documentation example**
+![HTTP & QUIC Transport documentation example](./checkpoints/application_examples/HTTP_example.png)
+* **Paragraph Insertion with General Audience example**
+![Paragraph Insertion with General Audience example](./checkpoints/application_examples/UI_example.png)
+* **PDF Insertion example**
+![PDF Insertion example](./checkpoints/application_examples/PDF_upload_example.png)
+
 ## Architecture
 
 ```text
@@ -150,3 +190,23 @@ make build     # Type-check & build frontend/dist (auto-served by FastAPI at htt
 # Preview starter corpus downloads (see docs/data_acquisition.md for full corpus setup)
 .venv/bin/python scripts/download_docs.py --dry-run --limit 5
 ```
+
+--- 
+
+## Technical Issues
+
+### AI Timeouts
+- The VT Arc LLM may timeout after 60 seconds while using the separate paragraph ingestion feature. This is because our application will split up PDFs into paragraphs and make x-number of API calls, with x = number of paragraphs, then append and build the final revision document. Typically using the one-block function resolves the issue, or break the PDF up in half for less context and utilize the paragraph ingestion feature for both halves.
+
+### Maximum Token Usage
+- The VT Arc LLM only allows maximum context of 128k tokens, both input and outputs. This places a limitation on our application for composing large PDF documentations at once. If application times out, we ask to please reduce the amount of content given to the LLM, and retry.
+
+---
+
+## Future Work
+
+### Higher-Context LLM Upgrade
+- Upgrade from the current VT ARC `gpt-oss-120b` endpoint (128k combined token window) to a higher-capacity LLM with a larger context window and higher output token ceiling. This would allow full multi-chapter ICDs, RFCs, and system specifications to be translated in a single coherent pass with fewer timeouts, less batching overhead, and stronger end-to-end consistency.
+
+### Transformer-Based Complexity Classification
+- Replace or augment the 10-feature Ordinal Logistic Regression classifier with a fine-tuned transformer encoder (e.g., DeBERTa or RoBERTa paired with an ordinal regression head). While handcrafted readability and lexical features perform strongly (`90.1%` test accuracy), a transformer's self-attention mechanism retains deep semantic and cross-sentence context—allowing it to recognize conceptual complexity, implicit domain dependencies, and technical nuance even when a passage has low surface-level jargon or short sentences.
