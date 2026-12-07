@@ -39,6 +39,10 @@ slurm-*.out
 slurm-*.err
 logs/
 
+# Frontend (Node / Vite)
+node_modules/
+frontend/dist/
+
 # OS & Editors
 .DS_Store
 .vscode/
